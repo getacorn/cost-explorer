@@ -1,0 +1,130 @@
+{
+  "$schema": "https://acorn.sh/schemas/acorn-plugin.schema.json",
+  "id": "acorn-cost-explorer",
+  "name": "Cost explorer",
+  "version": "1.0.0",
+  "baseline": "acorn-1",
+  "apiVersion": "5",
+  "node": "./dist/node.js",
+  "client": "./dist/client.js",
+  "requires": {
+    "plugins": [
+      {
+        "id": "agents",
+        "version": "1"
+      }
+    ]
+  },
+  "permissions": {
+    "api": [],
+    "events": [
+      "plugin:agents:turn-facts"
+    ],
+    "node": {
+      "core": [],
+      "capabilities": [],
+      "secrets": false,
+      "exec": false,
+      "net": []
+    }
+  },
+  "contributions": {
+    "sources": [
+      {
+        "id": "costs",
+        "label": "Costs",
+        "glyph": "circle-dollar-sign",
+        "order": 710,
+        "items": "/v1/p/acorn-cost-explorer/costs",
+        "workspaceScoped": true,
+        "onSelect": {
+          "verb": "openTask"
+        },
+        "emptyState": {
+          "message": "No agent spend in this workspace this month."
+        },
+        "panels": {
+          "sources": [
+            "acorn-cost-explorer:task-spend",
+            "acorn-cost-explorer:turn-spend",
+            "agents:turns",
+            "agents:daily-cost",
+            "agents:session-totals"
+          ],
+          "max": 6
+        }
+      }
+    ],
+    "frames": [
+      {
+        "target": "overlay",
+        "id": "breakdown",
+        "label": "Session cost"
+      }
+    ],
+    "extensions": [
+      {
+        "id": "session-cost",
+        "point": "agents:session-header",
+        "label": "Session cost",
+        "remote": "sessionCost",
+        "overlay": "breakdown",
+        "order": 10
+      }
+    ],
+    "dataSources": [
+      {
+        "sourceId": "task-spend",
+        "name": "Agent spend by task",
+        "singular": "Task",
+        "plural": "Tasks",
+        "identityScope": "Built from its inputs",
+        "handler": "/v1/p/acorn-cost-explorer/task-spend",
+        "icon": "circle-dollar-sign",
+        "titlePointer": "/title",
+        "inputs": {
+          "turns": {
+            "source": "agents:turns",
+            "label": "Agent turns"
+          }
+        }
+      },
+      {
+        "sourceId": "turn-spend",
+        "name": "Agent spend by turn",
+        "singular": "Turn",
+        "plural": "Turns",
+        "identityScope": "Built from its inputs",
+        "handler": "/v1/p/acorn-cost-explorer/turn-spend",
+        "icon": "circle-dollar-sign",
+        "titlePointer": "/title",
+        "inputs": {
+          "turns": {
+            "source": "agents:turns",
+            "label": "Agent turns"
+          }
+        }
+      },
+      {
+        "sourceId": "session-breakdown",
+        "name": "Agent session cost breakdown",
+        "singular": "Cost line",
+        "plural": "Cost lines",
+        "identityScope": "Built from its inputs",
+        "handler": "/v1/p/acorn-cost-explorer/session-breakdown",
+        "icon": "circle-dollar-sign",
+        "titlePointer": "/title",
+        "inputs": {
+          "lines": {
+            "source": "agents:cost-lines",
+            "label": "Agent cost lines"
+          },
+          "turns": {
+            "source": "agents:turns",
+            "label": "Agent turns"
+          }
+        }
+      }
+    ]
+  }
+}
