@@ -13,10 +13,10 @@ tokens.
 
 | Contribution | What you see |
 | --- | --- |
-| Data source **Agent spend by task** | One row per task this month: cost, billed and included in plan, sessions, turns, and where the cost came from |
-| Data source **Agent spend by turn** | One row per turn this month, labeled by login, plan, billing, and who started it. Four starter panels |
+| Data source **Agent spend by task** | One row per task this month: cost, billed and included in plan, sessions, turns, its harnesses and logins, and where the cost came from |
+| Data source **Agent spend by turn** | One row per turn this month, labeled by harness, login, plan, billing, and who started it. Four starter panels |
 | Data source **Agent session cost breakdown** | One session's or one task's cost lines beside its turns' figures, plus the rows that explain the gap |
-| Rail source **Costs** | This workspace's tasks this month, ranked by spend, each with its cost. Up to six panels beside the list |
+| Rail source **Costs** | This workspace's tasks this month, ranked by spend, each with its cost and where it ran, such as "Claude · work". Up to six panels beside the list |
 | A badge on `agents:session-header` | The session's cost. Press it for the breakdown |
 | Overlay **Cost breakdown** | A session's total, threads, pieces, tools, and turns. Or a task's total, then each of its sessions |
 
@@ -67,7 +67,7 @@ The Costs rail takes panels on **Agent spend by task**, **Agent spend by turn**,
 | Spend by day this month, by project | Agent spend by turn |
 | Spend by model this month | Agent spend by turn |
 | Spend by who started the turn this month | Agent spend by turn |
-| Spend per login this month | Agent spend by turn |
+| Spend by login and harness this month | Agent spend by turn |
 | Spend by piece this month | Agent daily cost, a starter Agents ships |
 | Most costly tools this month | Agent daily cost, a starter Agents ships |
 
@@ -109,6 +109,23 @@ the task.
 
 The badge counts a turn while it runs. The overlay counts it once it finishes, so the two can differ
 by the running turn.
+
+## Logins and harnesses
+
+A turn's harness is Agent turns' `provider`: Claude, Codex, or Other for one this plugin doesn't know.
+Its login is the account folder the session ran in, or **Default** for the harness's own login.
+
+- **Agent spend by turn** has a **Harness** and a **Login** on each turn. Filter a panel with **Harness**
+  is Claude, and **Login** is work.
+- **Agent spend by task** has **Harnesses** and **Logins**, lists because a task can run on several. A
+  login reads with its harness, such as "Claude · work", since two harnesses can share a folder name.
+  Filter them with **contains**.
+- A Costs row's subtitle says where the task ran: "Claude · work" for one login, "Claude · Default, work"
+  for one harness, and "Claude, Codex" for several harnesses.
+
+**Harness** and **Harnesses** are choice fields, so the panel filter picks from a list. **Login** is text,
+so you type it. The SDK can't declare choices read from the data for a derived source, so the logins
+can't be a list to pick from.
 
 ## What it leaves out
 

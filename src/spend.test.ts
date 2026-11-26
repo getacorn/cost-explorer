@@ -8,9 +8,9 @@ const NOW = new Date(2026, 10, 20, 12).getTime()
 const FIRST = new Date(2026, 10, 1).getTime()
 
 const turns = fixtures('agents:turns', [
-  { turnId: 't1', sessionId: 's1', taskId: 'task-1', taskTitle: 'Login', projectName: 'Web', completedAt: NOW - 1000, costUsd: 2, costSource: 'reported', billing: 'api', account: null, model: 'claude-opus-5-5', source: 'interactive' },
-  { turnId: 't2', sessionId: 's2', taskId: 'task-1', taskTitle: 'Login', projectName: 'Web', completedAt: FIRST, costUsd: 3, costSource: 'reported', billing: 'plan', account: 'work', plan: 'Claude Max', model: 'claude-opus-5-5', source: 'workflow' },
-  { turnId: 't3', sessionId: 's2', taskId: 'task-1', taskTitle: 'Login', completedAt: NOW - 5000, costUsd: null, costSource: 'unknown', billing: 'unknown', source: 'something-new' },
+  { turnId: 't1', sessionId: 's1', taskId: 'task-1', taskTitle: 'Login', projectName: 'Web', completedAt: NOW - 1000, costUsd: 2, costSource: 'reported', billing: 'api', provider: 'claude', account: null, model: 'claude-opus-5-5', source: 'interactive' },
+  { turnId: 't2', sessionId: 's2', taskId: 'task-1', taskTitle: 'Login', projectName: 'Web', completedAt: FIRST, costUsd: 3, costSource: 'reported', billing: 'plan', provider: 'codex', account: 'work', plan: 'Claude Max', model: 'claude-opus-5-5', source: 'workflow' },
+  { turnId: 't3', sessionId: 's2', taskId: 'task-1', taskTitle: 'Login', completedAt: NOW - 5000, costUsd: null, costSource: 'unknown', billing: 'unknown', provider: 'a-new-harness', source: 'something-new' },
   // Last month, a millisecond before the boundary.
   { turnId: 't4', sessionId: 's3', taskId: 'task-1', taskTitle: 'Login', completedAt: FIRST - 1, costUsd: 100, costSource: 'reported', billing: 'api' },
   { turnId: 't5', sessionId: 's4', taskId: 'task-2', taskTitle: null, completedAt: NOW, costUsd: 0.5, costSource: 'estimated', billing: 'api' },
@@ -34,6 +34,9 @@ describe('task spend', () => {
       sessions: 2,
       turns: 3,
       lastActive: NOW - 1000,
+      // A harness Agents adds later reads as Other. A null account is the harness's own login.
+      harnesses: ['claude', 'codex', 'other'],
+      logins: ['Claude · Default', 'Codex · work', 'Other · Default'],
     })
     expect(byId['task-2']).toMatchObject({ title: 'Untitled task', costUsd: 0.5, billedUsd: 0.5, basis: 'calculated' })
   })
@@ -56,9 +59,20 @@ describe('task spend', () => {
       'Spend by day this month, by project',
       'Spend by model this month',
       'Spend by who started the turn this month',
-      'Spend per login this month',
+      'Spend by login and harness this month',
     ])
   })
+})
+
+it('offers harness as a choice, so the panel filter has a dropdown, and login as text', () => {
+  for (const [source, harness, login] of [
+    [taskSpend, '/harnesses', '/logins'],
+    [turnSpend, '/harness', '/login'],
+  ] as const) {
+    const byPointer = new Map(source.description.fields.map((item) => [item.pointer, item]))
+    expect(byPointer.get(harness)!.choices).toEqual({ kind: 'static', values: [{ id: 'claude', label: 'Claude' }, { id: 'codex', label: 'Codex' }, { id: 'other', label: 'Other' }] })
+    expect(byPointer.get(login)!.display?.kind).toBe('text')
+  }
 })
 
 describe('turn spend', () => {
@@ -67,9 +81,9 @@ describe('turn spend', () => {
     expect(result.dropped).toEqual([])
     expect(result.rows.map((row) => row.data.costUsd)).toEqual([2, 3, null, 0.5])
     const [api, plan, unpriced] = result.rows.map((row) => row.data)
-    expect(api).toMatchObject({ login: 'Default login', plan: null, billing: 'api', basis: 'reported', startedBy: 'interactive', billedUsd: 2, includedUsd: 0 })
-    expect(plan).toMatchObject({ login: 'work', plan: 'Claude Max', billing: 'plan', basis: 'included', startedBy: 'workflow', billedUsd: 0, includedUsd: 3 })
+    expect(api).toMatchObject({ harness: 'claude', login: 'Default', plan: null, billing: 'api', basis: 'reported', startedBy: 'interactive', billedUsd: 2, includedUsd: 0 })
+    expect(plan).toMatchObject({ harness: 'codex', login: 'work', plan: 'Claude Max', billing: 'plan', basis: 'included', startedBy: 'workflow', billedUsd: 0, includedUsd: 3 })
     // A starter Agents adds later reads as other, rather than failing the record.
-    expect(unpriced).toMatchObject({ basis: 'unpriced', billing: 'unknown', startedBy: 'other', billedUsd: 0 })
+    expect(unpriced).toMatchObject({ harness: 'other', login: 'Default', basis: 'unpriced', billing: 'unknown', startedBy: 'other', billedUsd: 0 })
   })
 })

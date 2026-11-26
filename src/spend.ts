@@ -29,6 +29,17 @@ const STARTED_BY = [
   { id: 'goal', label: 'Goal' },
   { id: 'other', label: 'Other' },
 ] as const
+// Agent turns' `provider`. A choice field, so the panel editor's filter offers these in a dropdown. The SDK
+// can't declare choices read from the data, so a harness Agents adds later reads as Other until it's here.
+export const HARNESSES = [
+  { id: 'claude', label: 'Claude' },
+  { id: 'codex', label: 'Codex' },
+  { id: 'other', label: 'Other' },
+] as const
+const harnessLabel = (id: string) => HARNESSES.find((choice) => choice.id === id)?.label ?? 'Other'
+/** A turn's login: its account folder, or Default for the harness's own login. */
+const loginOf = (data: InputRecord['data']) => text(data.account) ?? 'Default'
+
 const BILLING = [
   { id: 'api', label: 'API key' },
   { id: 'plan', label: 'Plan' },
@@ -60,6 +71,10 @@ export const taskSpend = defineDerivedSource({
     unpricedTurns: field.number({ label: 'Unpriced turns' }),
     sessions: field.number({ label: 'Sessions' }),
     turns: field.number({ label: 'Turns' }),
+    // Lists, because a task can run on several. The editor's filter matches inside a list with `contains`.
+    harnesses: field.choice({ label: 'Harnesses', list: true, choices: HARNESSES }),
+    // Each login with its harness, such as "Claude · work", since two harnesses can share an account name.
+    logins: field.text({ label: 'Logins', list: true }),
     lastActive: field.datetime({ label: 'Last active', role: 'updated' }),
   },
   consistency:
@@ -101,6 +116,8 @@ export function taskRows(records: InputRecord[]) {
         unpricedTurns: bases.filter((basis) => basis === 'unpriced').length,
         sessions: new Set(turns.map((turn) => String(turn.data.sessionId))).size,
         turns: turns.length,
+        harnesses: [...new Set(turns.map((turn) => oneOf(HARNESSES, turn.data.provider, 'other')))].sort(),
+        logins: [...new Set(turns.map((turn) => `${harnessLabel(oneOf(HARNESSES, turn.data.provider, 'other'))} · ${loginOf(turn.data)}`))].sort(),
         lastActive: Number(newest.data.completedAt),
       },
     }
@@ -136,6 +153,7 @@ export const turnSpend = defineDerivedSource({
     completedAt: field.datetime({ label: 'Finished', role: 'updated' }),
     model: field.text({ label: 'Model', nullable: true }),
     startedBy: field.choice({ label: 'Started by', choices: STARTED_BY }),
+    harness: field.choice({ label: 'Harness', choices: HARNESSES }),
     login: field.text({ label: 'Login' }),
     plan: field.text({ label: 'Plan', nullable: true }),
     billing: field.choice({ label: 'Billing', choices: BILLING }),
@@ -162,7 +180,8 @@ export const turnSpend = defineDerivedSource({
           completedAt: Number(data.completedAt),
           model: text(data.model),
           startedBy: oneOf(STARTED_BY, data.source, 'other'),
-          login: text(data.account) ?? 'Default login',
+          harness: oneOf(HARNESSES, data.provider, 'other'),
+          login: loginOf(data),
           plan: text(data.plan),
           billing: oneOf(BILLING, data.billing, 'unknown'),
           basis: basisOf(turn) as Basis,
@@ -212,15 +231,16 @@ function turnStarters(): unknown[] {
       view: bar('startedBy'),
     }),
     plan(
-      'Spend per login this month',
+      'Spend by login and harness this month',
       [
+        { id: 'harness', label: 'Harness', type: 'enum' },
         { id: 'login', label: 'Login', type: 'text' },
         { id: 'plan', label: 'Plan', type: 'text' },
         { id: 'billing', label: 'Billing', type: 'enum' },
         cost,
       ],
       {
-        stages: [sumBy({ column: 'login' }, { column: 'plan' }, { column: 'billing' })],
+        stages: [sumBy({ column: 'harness' }, { column: 'login' }, { column: 'plan' }, { column: 'billing' })],
         sort: [{ column: 'cost', direction: 'desc' }],
         view: { kind: 'table' },
       },

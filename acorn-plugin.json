@@ -64,7 +64,7 @@
             },
             {
               "source": "acorn-cost-explorer:turn-spend",
-              "starter": "Spend per login this month"
+              "starter": "Spend by login and harness this month"
             },
             {
               "source": "acorn-cost-explorer:turn-spend",
