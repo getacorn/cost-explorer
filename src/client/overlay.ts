@@ -82,11 +82,11 @@ export function renderSummary(summary: Summary): HTMLElement {
         'section',
         {},
         h('h2', {}, 'Tools'),
-        h('p', { class: 'ce-muted' }, "Call cost is the model writing the calls. Context cost is the results, re-sent on every later request. Requests counts the requests that paid for the tool, not its calls."),
+        h('p', { class: 'ce-muted' }, "Call cost is the model writing the calls. Context cost is the results, re-sent on every later request."),
         table(
-          ['Tool', 'Requests', 'Call cost', 'Context cost', 'Total'],
+          ['Tool', 'Calls', 'Call cost', 'Context cost', 'Total'],
           summary.tools.map((tool) =>
-            h('tr', {}, h('td', {}, tool.tool), h('td', { class: 'ce-num' }, String(tool.requests)), money(tool.callUsd), money(tool.contextUsd), money(tool.costUsd)),
+            h('tr', {}, h('td', {}, tool.tool), h('td', { class: 'ce-num' }, String(tool.calls)), money(tool.callUsd), money(tool.contextUsd), money(tool.costUsd)),
           ),
         ),
       ),

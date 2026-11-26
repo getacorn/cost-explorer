@@ -10,7 +10,8 @@ export type TokenPrice = { input: number; output: number; cacheWrite: number; ca
 export type ThreadNode = { thread: string; label: string; ownUsd: number; totalUsd: number; children: ThreadNode[] }
 export type ToolLine = {
   tool: string
-  requests: number
+  /** The tool calls, across every thread and turn. */
+  calls: number
   /** The model writing the calls: the line's output tokens. Null when a model has no price here. */
   callUsd: number | null
   /** The results, re-sent on every later request: everything else on the line. */
@@ -95,7 +96,7 @@ function toolLines(lines: BreakdownRow[], prices: Record<string, TokenPrice>): T
       const callUsd = calls.every((call) => call !== null) ? sumUsd(calls as number[]) : null
       return {
         tool,
-        requests: rows.reduce((total, row) => total + row.data.requests, 0),
+        calls: rows.reduce((total, row) => total + row.data.calls, 0),
         callUsd,
         contextUsd: callUsd === null ? null : sumUsd([costUsd, -callUsd]),
         costUsd,

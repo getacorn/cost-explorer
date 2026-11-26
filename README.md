@@ -83,8 +83,9 @@ Press a session's badge. The overlay reads **Agent session cost breakdown** for 
 - The thread tree: the session's own thread, then each subagent under the thread that started it, with
   its own cost and its cost with its subagents.
 - A bar of the pieces: startup, your prompts, Acorn context, tools, replies, compaction, and other.
-- The tools. **Call cost** is the model writing the calls, which is the line's output tokens.
-  **Context cost** is the results, re-sent on every later request, which is the rest.
+- The tools. **Calls** counts each tool's calls, across every thread and turn. **Call cost** is the
+  model writing the calls, which is the line's output tokens. **Context cost** is the results, re-sent
+  on every later request, which is the rest.
 - The turns, each with its figure, its lines, and its gap.
 
 Two rows make the breakdown add up to the turns:
@@ -101,9 +102,6 @@ by the running turn.
 
 ## What it leaves out
 
-- A count of each tool's calls. Agent cost lines don't carry one, and Agent tool calls names built-in
-  tools by kind, such as `execute`, where a transcript names them `Bash`, so the two don't join. The
-  tool table shows **Requests** instead: the requests that paid for the tool.
 - The call and context split for a model the session header gave no price for, such as a subagent on
   another model. That tool's total still shows.
 - Other periods than this month in the spend sources. Agent turns and Agent daily cost panels cover any
@@ -112,10 +110,10 @@ by the running turn.
 
 ## Build and install
 
-The SDK and the plugin types aren't on npm. This plugin needs SDK 1.3.0, which knows Agent turns'
-`account`, `plan`, and `billing`. Pack both from an Acorn checkout of the branch
-`agent-cost-lines-and-login-on-turn-facts` into this folder's `packs/`, where `PACKS` is that folder's
-absolute path:
+The SDK and the plugin types aren't on npm. This plugin needs SDK 1.3.0. It knows Agent turns'
+`account`, `plan`, and `billing`, and its test `fixtures` know Agent cost lines and Agent daily cost.
+Pack both from an Acorn checkout of the branch `agent-cost-lines-and-login-on-turn-facts` into this
+folder's `packs/`, where `PACKS` is that folder's absolute path:
 
 ```sh
 pnpm --filter acorn-plugin-sdk pack --pack-destination PACKS
@@ -153,6 +151,5 @@ src/index.ts                 the Node entry: serves the sources and routes, and 
 src/client/index.ts          the client entry: the badge's tree in a worker, the overlay in a frame
 src/client/SessionCostBadge.tsx  the badge, with sessionCost.ts and sessionCostLabel.ts from agent-cost
 src/client/overlay.ts        the breakdown overlay, plain DOM
-src/costLineFixtures.ts      test records for Agent cost lines, until the SDK's fixtures know them
 scripts/manifest.mjs         rewrites the manifest's source entries on each build
 ```

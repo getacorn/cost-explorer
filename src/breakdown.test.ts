@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fixtures, testDerivedSource } from 'acorn-plugin-sdk/testing'
 import { breakdownRows, sessionBreakdown } from './breakdown'
-import { costLines } from './costLineFixtures'
 import { sumUsd } from './money'
 
 const turns = fixtures('agents:turns', [
@@ -13,9 +12,9 @@ const turns = fixtures('agents:turns', [
   { turnId: 't3', sessionId: 's1', ordinal: 2, completedAt: 300, costUsd: 0.5, costSource: 'reported', billing: 'plan' },
   { turnId: 'other', sessionId: 's2', ordinal: 0, completedAt: 100, costUsd: 9, costSource: 'reported', billing: 'api' },
 ])
-const lines = costLines([
+const lines = fixtures('agents:cost-lines', [
   { turnId: 't1', sessionId: 's1', completedAt: 100, piece: 'startup', costUsd: 0.3 },
-  { turnId: 't1', sessionId: 's1', completedAt: 100, piece: 'tool', tool: 'Bash', costUsd: 0.6, outputTokens: 1000, inputTokens: 50_000 },
+  { turnId: 't1', sessionId: 's1', completedAt: 100, piece: 'tool', tool: 'Bash', calls: 2, costUsd: 0.6, outputTokens: 1000, inputTokens: 50_000 },
   { turnId: 't3', sessionId: 's1', completedAt: 300, piece: 'output', costUsd: 0.7 },
   { turnId: 'other', sessionId: 's2', completedAt: 100, piece: 'you', costUsd: 9 },
   // A line whose turn the read didn't return.
@@ -35,7 +34,9 @@ describe('session breakdown', () => {
       ['t3:not-explained', 3, 'not-explained', -0.2],
       ['cost-lines-5', null, 'other', 0.05],
     ])
-    expect(result.rows[1]!.data).toMatchObject({ title: 'Tools: Bash', tool: 'Bash', turnCostUsd: 1, basis: 'reported' })
+    expect(result.rows[1]!.data).toMatchObject({ title: 'Tools: Bash', tool: 'Bash', calls: 2, turnCostUsd: 1, basis: 'reported' })
+    // A gap row makes no calls.
+    expect(result.rows[2]!.data.calls).toBe(0)
     expect(result.rows[4]!.data.basis).toBe('included')
   })
 
@@ -46,7 +47,7 @@ describe('session breakdown', () => {
 
   it('adds no gap row when the lines match, or when the turn has no figure to explain', () => {
     const matched = breakdownRows(
-      costLines([{ turnId: 'a', piece: 'output', costUsd: 0.10000001 }, { turnId: 'b', piece: 'output', costUsd: 0.4 }]),
+      fixtures('agents:cost-lines', [{ turnId: 'a', piece: 'output', costUsd: 0.10000001 }, { turnId: 'b', piece: 'output', costUsd: 0.4 }]),
       fixtures('agents:turns', [
         { turnId: 'a', ordinal: 0, costUsd: 0.1, costSource: 'reported', billing: 'api' },
         { turnId: 'b', ordinal: 1, costUsd: null, costSource: 'unknown', billing: 'api' },
