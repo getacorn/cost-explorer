@@ -71,9 +71,9 @@ The Costs rail takes panels on **Agent spend by task**, **Agent spend by turn**,
 | Spend by piece this month | Agent daily cost, a starter Agents ships |
 | Most costly tools this month | Agent daily cost, a starter Agents ships |
 
-`src/defaultPanels.ts` names the six the rail should start with: the four per-turn starters and the
-two Agents ships. The rail list already ranks tasks, so the task starter isn't one of them. Acorn has no
-manifest key for default panels yet, so the region starts empty until it does.
+The region starts with six of them, named in `src/defaultPanels.ts`: the four per-turn starters, then
+the two Agents ships. The rail list already ranks tasks, so the task starter isn't one of them. The
+build writes them into the manifest as the region's `defaults`.
 
 Each starter reads the source it's offered on. The panel launcher moves only that source onto the
 workspace you picked, so a starter that read another plugin's source would read the whole Node. That's
@@ -169,6 +169,6 @@ src/index.ts                 the Node entry: serves the sources and routes, and 
 src/client/index.ts          the client entry: the badge's tree in a worker, the overlay in a frame
 src/client/SessionCostBadge.tsx  the badge, with sessionCost.ts and sessionCostLabel.ts from agent-cost
 src/client/overlay.ts        the breakdown overlay, plain DOM, for a session or a task
-src/defaultPanels.ts         the six panels the Costs rail should start with
+src/defaultPanels.ts         the six panels the Costs rail starts with
 scripts/manifest.mjs         rewrites the manifest's source entries on each build
 ```

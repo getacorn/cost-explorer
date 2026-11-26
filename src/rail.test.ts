@@ -3,7 +3,8 @@ import { expect, it } from 'vitest'
 import { fixtures, testDerivedSource } from 'acorn-plugin-sdk/testing'
 import { DEFAULT_PANELS } from './defaultPanels'
 import { costRows } from './rail'
-import { taskSpend, turnSpend } from './spend'
+import { sources } from './index'
+import { taskSpend } from './spend'
 
 const NOW = new Date(2026, 10, 20, 12).getTime()
 
@@ -36,9 +37,18 @@ it("opens a row's breakdown over Costs instead of leaving for the task", () => {
   expect(manifest.contributions.frames.map((frame: { id: string; target: string }) => [frame.id, frame.target])).toContainEqual(['breakdown', 'overlay'])
 })
 
-it("names six default panels, each a starter on a source the Costs region takes", () => {
+it('starts the Costs region with six default panels, written into the manifest in order', () => {
   expect(DEFAULT_PANELS).toHaveLength(costs.panels.max)
+  expect(costs.panels.defaults).toEqual(DEFAULT_PANELS)
   for (const panel of DEFAULT_PANELS) expect(costs.panels.sources).toContain(panel.source)
-  const own = (turnSpend.definition.starterPlans as { title: string }[]).map((plan) => plan.title)
-  for (const panel of DEFAULT_PANELS.filter((panel) => panel.source.endsWith(':turn-spend'))) expect(own).toContain(panel.starter)
+})
+
+it("names each of its own defaults by the exact title of a starter on that source", () => {
+  const titles = new Map(sources.map((source) => [`acorn-cost-explorer:${source.definition.id}`, (source.definition.starterPlans as { title: string }[] | undefined)?.map((plan) => plan.title) ?? []]))
+  const own = DEFAULT_PANELS.filter((panel) => titles.has(panel.source))
+  expect(own).toHaveLength(4)
+  for (const panel of own) expect(titles.get(panel.source)).toContain(panel.starter)
+  // The SDK describes Agent daily cost's fields but not its starters, so its two titles are checked by
+  // hand against plugins/agents/src/shared/dailyCostSource.ts.
+  expect(DEFAULT_PANELS.filter((panel) => !titles.has(panel.source)).map((panel) => panel.source)).toEqual(['agents:daily-cost', 'agents:daily-cost'])
 })

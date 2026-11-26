@@ -52,7 +52,33 @@
             "agents:daily-cost",
             "agents:session-totals"
           ],
-          "max": 6
+          "max": 6,
+          "defaults": [
+            {
+              "source": "acorn-cost-explorer:turn-spend",
+              "starter": "Spend by day this month, by project"
+            },
+            {
+              "source": "acorn-cost-explorer:turn-spend",
+              "starter": "Spend by model this month"
+            },
+            {
+              "source": "acorn-cost-explorer:turn-spend",
+              "starter": "Spend per login this month"
+            },
+            {
+              "source": "acorn-cost-explorer:turn-spend",
+              "starter": "Spend by who started the turn this month"
+            },
+            {
+              "source": "agents:daily-cost",
+              "starter": "Spend by piece this month"
+            },
+            {
+              "source": "agents:daily-cost",
+              "starter": "Most costly tools this month"
+            }
+          ]
         }
       }
     ],

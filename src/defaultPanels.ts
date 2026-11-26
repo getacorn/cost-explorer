@@ -1,8 +1,8 @@
 import { PLUGIN_ID } from './read'
 import { TURN_SPEND } from './spend'
 
-// The six panels the Costs rail should start with, by source and starter title. Acorn has no manifest
-// key for a region's default panels yet. scripts/manifest.mjs writes these once it does.
+// The six panels the Costs rail starts with, by source and starter title. scripts/manifest.mjs writes
+// them into the Costs region's `defaults`. Acorn places them in order, up to the region's `max`.
 //
 // The rail list already ranks tasks, so the task starter isn't here. The rest answer, in order: when
 // the money went, on what model, billed or in a plan, who started it, what it went on, and which tools.
