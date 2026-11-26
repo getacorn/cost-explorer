@@ -139,3 +139,12 @@ export function summarize(rows: BreakdownRow[], prices: Record<string, TokenPric
     turns,
   }
 }
+
+export type SessionSummary = { sessionId: string; summary: Summary }
+
+/** A task's sessions, most costly first, each summed on its own. */
+export function sessionSummaries(rows: BreakdownRow[], prices: Record<string, TokenPrice> = {}): SessionSummary[] {
+  return [...sumBy(rows, (row) => row.data.sessionId)]
+    .map(([sessionId, own]) => ({ sessionId, summary: summarize(own, prices) }))
+    .sort((a, b) => b.summary.totalUsd - a.summary.totalUsd)
+}

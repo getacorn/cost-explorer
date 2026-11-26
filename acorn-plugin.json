@@ -38,7 +38,8 @@
         "items": "/v1/p/acorn-cost-explorer/costs",
         "workspaceScoped": true,
         "onSelect": {
-          "verb": "openTask"
+          "verb": "openOverlay",
+          "overlay": "breakdown"
         },
         "emptyState": {
           "message": "No agent spend in this workspace this month."
@@ -59,7 +60,7 @@
       {
         "target": "overlay",
         "id": "breakdown",
-        "label": "Session cost"
+        "label": "Cost breakdown"
       }
     ],
     "extensions": [

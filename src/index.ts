@@ -6,6 +6,7 @@ import { TASK_SPEND, taskSpend, TURN_SPEND, turnSpend, type TaskSpendRow } from 
 
 // scripts/manifest.mjs reads the sources from the build to write the manifest entries.
 export const sources = [taskSpend, turnSpend, sessionBreakdown]
+export { DEFAULT_PANELS } from './defaultPanels'
 
 /** The host reads the rail again at most this often after turns finish. */
 const REFRESH_MS = 5000
@@ -49,10 +50,12 @@ export default {
           return Response.json({ items: costRows(rows) })
         }
         if (request.method === 'GET' && pathname === '/breakdown') {
-          const session = searchParams.get('session')
-          if (!session) return Response.json({ error: 'session is required' }, { status: 400 })
+          // A session's badge names the session. A Costs row names its task.
+          const session = searchParams.get('session') ?? ''
+          const task = searchParams.get('task') ?? ''
+          if (!session && !task) return Response.json({ error: 'session or task is required' }, { status: 400 })
           const rows: BreakdownRow[] = await readSource<BreakdownRow['data']>(ctx.dataSources, invocation, SESSION_BREAKDOWN, {
-            parameters: { session },
+            parameters: { session, task },
             inputs: { lines: { parameters: {} }, turns: { parameters: {} } },
           })
           return Response.json({ rows })

@@ -18,7 +18,7 @@ body {
 .ce-basis { border: 1px solid var(--badge-border); border-radius: 999px; padding: 0 var(--space-2); font-size: var(--fs-xs); color: var(--text-muted); }
 .ce-basis[data-basis='unpriced'] { color: var(--warn); }
 
-h2 { margin: 0 0 var(--space-2); font-size: var(--fs-xs); font-weight: var(--fw-semibold); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--text-muted); }
+h2, h3 { margin: 0 0 var(--space-2); font-size: var(--fs-xs); font-weight: var(--fw-semibold); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--text-muted); }
 
 .ce-bar { display: flex; height: 10px; border-radius: 3px; overflow: hidden; background: var(--bg-subtle); }
 .ce-bar span { min-width: 2px; }
@@ -41,3 +41,9 @@ th { text-align: left; font-weight: var(--fw-semibold); color: var(--text-muted)
 td { border-bottom: 1px solid var(--border); padding: var(--space-1) var(--space-2); }
 .ce-num { text-align: right; font-family: var(--font-mono); font-variant-numeric: var(--tabular); }
 th:not(:first-child) { text-align: right; }
+
+.ce-title { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-semibold); }
+.ce-session { border-top: 1px solid var(--border); padding-top: var(--space-2); }
+.ce-session > summary { display: flex; gap: var(--space-3); align-items: baseline; cursor: pointer; }
+.ce-session > summary .ce-num { margin-left: auto; }
+.ce-session > .ce-root { padding: var(--space-3) 0 0; }

@@ -2,8 +2,7 @@ import type { AcornBridge } from 'acorn-plugin-sdk'
 import type { BreakdownRow } from '../breakdown'
 import { basisLabel, usd } from '../money'
 import { PLUGIN_ID } from '../read'
-import { summarize, type Summary, type ThreadNode } from '../summary'
-import type { BreakdownInput } from './SessionCostBadge'
+import { sessionSummaries, summarize, type Summary, type ThreadNode, type TokenPrice } from '../summary'
 
 // The breakdown overlay: plain DOM in the overlay's iframe. The bundle's JSX compiles to Acorn's tree
 // for the badge, so this half uses none. The SDK's bridge applies the host's appearance push to
@@ -36,31 +35,39 @@ function threadRows(nodes: ThreadNode[], depth = 0): HTMLElement[] {
   ])
 }
 
-export function renderSummary(summary: Summary): HTMLElement {
-  const turns = summary.turns.length
+function header(summary: Summary, count: string, title: string | null): HTMLElement[] {
   const gap = summary.notExplainedUsd
-  const pieced = summary.pieces.reduce((total, piece) => total + piece.costUsd, 0)
-  return h(
-    'div',
-    { class: 'ce-root' },
+  return [
+    ...(title ? [h('h1', { class: 'ce-title' }, title)] : []),
     h(
       'header',
       { class: 'ce-total' },
       h('span', { class: 'ce-amount' }, usd(summary.totalUsd)),
       summary.basis && h('span', { class: 'ce-basis', 'data-basis': summary.basis }, basisLabel(summary.basis)),
-      h('span', { class: 'ce-muted' }, `${turns} finished ${turns === 1 ? 'turn' : 'turns'}`),
+      h('span', { class: 'ce-muted' }, count),
     ),
-    summary.unpricedTurns > 0 &&
-      h('p', { class: 'ce-note' }, `${summary.unpricedTurns} ${summary.unpricedTurns === 1 ? 'turn has' : 'turns have'} no figure, because the model has no price in your price table.`),
-    gap > 0 && h('p', { class: 'ce-note' }, h('strong', {}, `Not explained: ${usd(gap)}. `), "The provider's reported cost minus the priced lines. ", PRICE_NOTE),
-    gap < 0 &&
-      h('p', { class: 'ce-note' }, h('strong', {}, `Not explained: ${usd(gap)}. `), `The priced lines come to ${usd(-gap)} more than the reported cost. `, PRICE_NOTE),
-    summary.notBrokenDownUsd > 0 &&
-      h('p', { class: 'ce-note' }, h('strong', {}, `Not broken down: ${usd(summary.notBrokenDownUsd)}. `), "Turns with no cost lines, such as a Claude turn whose transcript Claude Code deleted, or a harness Agents can't split."),
+    ...[
+      summary.unpricedTurns > 0 &&
+        h('p', { class: 'ce-note' }, `${summary.unpricedTurns} ${summary.unpricedTurns === 1 ? 'turn has' : 'turns have'} no figure, because the model has no price in your price table.`),
+      gap > 0 && h('p', { class: 'ce-note' }, h('strong', {}, `Not explained: ${usd(gap)}. `), "The provider's reported cost minus the priced lines. ", PRICE_NOTE),
+      gap < 0 &&
+        h('p', { class: 'ce-note' }, h('strong', {}, `Not explained: ${usd(gap)}. `), `The priced lines come to ${usd(-gap)} more than the reported cost. `, PRICE_NOTE),
+      summary.notBrokenDownUsd > 0 &&
+        h('p', { class: 'ce-note' }, h('strong', {}, `Not broken down: ${usd(summary.notBrokenDownUsd)}. `), "Turns with no cost lines, such as a Claude turn whose transcript Claude Code deleted, or a harness Agents can't split."),
+    ].filter((note): note is HTMLElement => Boolean(note)),
+  ]
+}
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
+
+/** The pieces, threads, and tools: what one session's cost went on. `heading` is h3 inside a task. */
+function sections(summary: Summary, heading = 'h2'): Child[] {
+  const pieced = summary.pieces.reduce((total, piece) => total + piece.costUsd, 0)
+  return [
     h(
       'section',
       {},
-      h('h2', {}, 'Pieces'),
+      h(heading, {}, 'Pieces'),
       h(
         'div',
         { class: 'ce-bar', role: 'img', 'aria-label': summary.pieces.map((piece) => `${piece.label} ${usd(piece.costUsd)}`).join(', ') },
@@ -76,13 +83,13 @@ export function renderSummary(summary: Summary): HTMLElement {
         ),
       ),
     ),
-    h('section', {}, h('h2', {}, 'Threads'), table(['Thread', 'Own', 'With subagents'], threadRows(summary.threads))),
+    h('section', {}, h(heading, {}, 'Threads'), table(['Thread', 'Own', 'With subagents'], threadRows(summary.threads))),
     summary.tools.length > 0 &&
       h(
         'section',
-        {},
-        h('h2', {}, 'Tools'),
-        h('p', { class: 'ce-muted' }, "Call cost is the model writing the calls. Context cost is the results, re-sent on every later request."),
+        { 'data-section': 'tools' },
+        h(heading, {}, 'Tools'),
+        h('p', { class: 'ce-muted' }, 'Call cost is the model writing the calls. Context cost is the results, re-sent on every later request.'),
         table(
           ['Tool', 'Calls', 'Call cost', 'Context cost', 'Total'],
           summary.tools.map((tool) =>
@@ -90,6 +97,22 @@ export function renderSummary(summary: Summary): HTMLElement {
           ),
         ),
       ),
+  ]
+}
+
+const footer = () =>
+  h(
+    'footer',
+    { class: 'ce-muted' },
+    'Prices come from your own price table, in Limits and cost. The header badge counts a turn while it runs, and this view counts it once it finishes.',
+  )
+
+export function renderSummary(summary: Summary): HTMLElement {
+  return h(
+    'div',
+    { class: 'ce-root' },
+    ...header(summary, `${plural(summary.turns.length, 'finished turn', 'finished turns')}`, null),
+    ...sections(summary),
     h(
       'section',
       {},
@@ -109,26 +132,60 @@ export function renderSummary(summary: Summary): HTMLElement {
         ),
       ),
     ),
-    h(
-      'footer',
-      { class: 'ce-muted' },
-      'Prices come from your own price table, in Limits and cost. The header badge counts a turn while it runs, and this view counts it once it finishes.',
-    ),
+    footer(),
   )
 }
 
-/** Reads the session the badge named and draws it, or says what went wrong. */
+/** A task: its total, then each session, most costly first, folded so a long task stays short. */
+export function renderTask(rows: BreakdownRow[], prices: Record<string, TokenPrice> = {}): HTMLElement {
+  const total = summarize(rows, prices)
+  const sessions = sessionSummaries(rows, prices)
+  const title = rows.find((row) => row.data.taskTitle)?.data.taskTitle ?? null
+  const count = `${plural(sessions.length, 'session', 'sessions')}, ${plural(total.turns.length, 'finished turn', 'finished turns')}`
+  return h(
+    'div',
+    { class: 'ce-root' },
+    ...header(total, count, title),
+    ...sessions.map(({ sessionId, summary }, index) =>
+      h(
+        'details',
+        { class: 'ce-session', 'data-session': sessionId, ...(index === 0 ? { open: '' } : {}) },
+        h(
+          'summary',
+          {},
+          h('span', {}, `Session ${sessionId.slice(0, 8)}`),
+          h('span', { class: 'ce-muted' }, plural(summary.turns.length, 'turn', 'turns')),
+          h('span', { class: 'ce-num' }, usd(summary.totalUsd)),
+        ),
+        h('div', { class: 'ce-root' }, ...sections(summary, 'h3')),
+      ),
+    ),
+    footer(),
+  )
+}
+
+/** What a badge or a Costs row hands over. A badge names a session and its models' prices. A row names a
+ *  task, which has no prices, so its tools show totals without the call and context split. */
+type OverlayInput = { sessionId?: string; taskId?: string; prices?: Record<string, TokenPrice> }
+
+/** Reads the session or task the opener named and draws it, or says what went wrong. */
 export async function mountOverlay(bridge: AcornBridge, root: HTMLElement): Promise<void> {
-  const input = bridge.context.input as Partial<BreakdownInput> | undefined
+  const input = (bridge.context.input ?? {}) as OverlayInput
+  // A Costs row's id is its task. The frame gets it as `item` when Acorn passes the picked row to an overlay.
+  const taskId = input.taskId ?? bridge.context.item
   const say = (text: string) => root.replaceChildren(h('p', { class: 'ce-root ce-note' }, text))
-  if (!input?.sessionId) return say("This view opens from a session's cost badge.")
-  say("Reading the session's cost lines…")
+  const query = input.sessionId ? `session=${encodeURIComponent(input.sessionId)}` : taskId ? `task=${encodeURIComponent(taskId)}` : null
+  if (!query) return say(NO_TARGET)
+  say('Reading the cost lines…')
   try {
-    const { rows } = await bridge.api.get<{ rows: BreakdownRow[] }>(
-      `/v1/p/${PLUGIN_ID}/breakdown?session=${encodeURIComponent(input.sessionId)}`,
-    )
-    root.replaceChildren(rows.length ? renderSummary(summarize(rows, input.prices ?? {})) : h('p', { class: 'ce-root ce-note' }, 'This session has no finished turns yet.'))
+    const { rows } = await bridge.api.get<{ rows: BreakdownRow[] }>(`/v1/p/${PLUGIN_ID}/breakdown?${query}`)
+    const prices = input.prices ?? {}
+    if (!rows.length) return say(input.sessionId ? 'This session has no finished turns yet.' : 'This task has no finished turns.')
+    root.replaceChildren(input.sessionId ? renderSummary(summarize(rows, prices)) : renderTask(rows, prices))
   } catch (error) {
     say(`The breakdown could not be read: ${error instanceof Error ? error.message : String(error)}`)
   }
 }
+
+export const NO_TARGET =
+  "Acorn didn't say which task or session to show. A session's cost badge in the Agent pane opens its breakdown."

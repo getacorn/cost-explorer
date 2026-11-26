@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { AcornBridge } from 'acorn-plugin-sdk'
 import { fixtures } from 'acorn-plugin-sdk/testing'
 import { breakdownRows } from '../breakdown'
-import { mountOverlay, PRICE_NOTE } from './overlay'
+import { mountOverlay, NO_TARGET, PRICE_NOTE } from './overlay'
 
 const rows = breakdownRows(
   fixtures('agents:cost-lines', [
@@ -16,7 +16,20 @@ const rows = breakdownRows(
   ]),
 )
 
-const bridge = (input: unknown, get: AcornBridge['api']['get']) => ({ context: { input }, api: { get } }) as unknown as AcornBridge
+const bridge = (input: unknown, get: AcornBridge['api']['get'], item?: string) =>
+  ({ context: { input, ...(item ? { item } : {}) }, api: { get } }) as unknown as AcornBridge
+
+// One archived task with two sessions. Agents keeps both after the task is gone.
+const taskRows = breakdownRows(
+  fixtures('agents:cost-lines', [
+    { turnId: 'a', sessionId: 'aaaaaaaa-1', thread: 'main', piece: 'output', costUsd: 0.4 },
+    { turnId: 'b', sessionId: 'bbbbbbbb-2', thread: 'main', piece: 'tool', tool: 'Read', calls: 7, costUsd: 2 },
+  ]),
+  fixtures('agents:turns', [
+    { turnId: 'a', sessionId: 'aaaaaaaa-1', taskTitle: 'Old task', ordinal: 0, costUsd: 0.4, costSource: 'reported', billing: 'plan' },
+    { turnId: 'b', sessionId: 'bbbbbbbb-2', taskTitle: 'Old task', ordinal: 0, costUsd: 2, costSource: 'reported', billing: 'plan' },
+  ]),
+)
 
 describe('the breakdown overlay', () => {
   it('reads the session the badge named and draws the labeled total, the gap, and each table', async () => {
@@ -33,7 +46,7 @@ describe('the breakdown overlay', () => {
     expect(text).toContain(PRICE_NOTE)
     expect(text).toContain('Not broken down: $0.25.')
     expect(text).toContain('Prices come from your own price table')
-    const tools = [...root.querySelectorAll('section')].find((section) => section.querySelector('h2')!.textContent === 'Tools')!
+    const tools = root.querySelector('[data-section="tools"]')!
     expect([...tools.querySelectorAll('th')].map((cell) => cell.textContent)).toEqual(['Tool', 'Calls', 'Call cost', 'Context cost', 'Total'])
     const tool = [...tools.querySelectorAll('tr')].find((row) => row.textContent!.startsWith('Bash'))!
     // 1,000 output tokens at $20 a million is the call. The rest is the result, re-sent.
@@ -41,10 +54,39 @@ describe('the breakdown overlay', () => {
     expect(root.querySelectorAll('.ce-bar [data-piece]')).toHaveLength(4)
   })
 
+  it("reads the task a Costs row names, and draws each session's pieces, threads, and tools", async () => {
+    const get = vi.fn(async () => ({ rows: taskRows }))
+    const root = document.createElement('div')
+    // A row's id is its task, handed over as the frame's item.
+    await mountOverlay(bridge(undefined, get as never, 'task 1'), root)
+    expect(get).toHaveBeenCalledWith('/v1/p/acorn-cost-explorer/breakdown?task=task%201')
+    expect(root.querySelector('.ce-title')!.textContent).toBe('Old task')
+    expect(root.querySelector('.ce-amount')!.textContent).toBe('$2.40')
+    expect(root.querySelector('.ce-basis')!.textContent).toBe('Included in plan')
+    expect(root.textContent).toContain('2 sessions, 2 finished turns')
+    const sessions = [...root.querySelectorAll('details.ce-session')]
+    // Most costly first, and only the first is open.
+    expect(sessions.map((session) => session.getAttribute('data-session'))).toEqual(['bbbbbbbb-2', 'aaaaaaaa-1'])
+    expect(sessions.map((session) => session.hasAttribute('open'))).toEqual([true, false])
+    expect(sessions[0]!.querySelector('summary')!.textContent).toBe('Session bbbbbbbb1 turn$2.00')
+    expect([...sessions[0]!.querySelectorAll('h3')].map((heading) => heading.textContent)).toEqual(['Pieces', 'Threads', 'Tools'])
+    // A row hands over no prices, so the split is unknown, but the calls and the total stand.
+    const read = [...sessions[0]!.querySelectorAll('[data-section="tools"] td')].map((cell) => cell.textContent)
+    expect(read).toEqual(['Read', '7', '—', '—', '$2.00'])
+  })
+
+  it('takes a task named in the input as well', async () => {
+    const get = vi.fn(async () => ({ rows: [] }))
+    const root = document.createElement('div')
+    await mountOverlay(bridge({ taskId: 't' }, get as never), root)
+    expect(get).toHaveBeenCalledWith('/v1/p/acorn-cost-explorer/breakdown?task=t')
+    expect(root.textContent).toBe('This task has no finished turns.')
+  })
+
   it('says what went wrong instead of drawing nothing', async () => {
     const root = document.createElement('div')
     await mountOverlay(bridge(undefined, vi.fn()), root)
-    expect(root.textContent).toBe("This view opens from a session's cost badge.")
+    expect(root.textContent).toBe(NO_TARGET)
     await mountOverlay(bridge({ sessionId: 's' }, vi.fn(async () => Promise.reject(new Error('forbidden')))), root)
     expect(root.textContent).toBe('The breakdown could not be read: forbidden')
     await mountOverlay(bridge({ sessionId: 's' }, vi.fn(async () => ({ rows: [] })) as never), root)

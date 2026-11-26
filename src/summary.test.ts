@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { fixtures } from 'acorn-plugin-sdk/testing'
 import { breakdownRows } from './breakdown'
 import { sumUsd } from './money'
-import { summarize } from './summary'
+import { sessionSummaries, summarize } from './summary'
 
 const turns = fixtures('agents:turns', [
   { turnId: 't1', ordinal: 0, costUsd: 2, costSource: 'reported', billing: 'api' },
@@ -87,4 +87,26 @@ it('leaves a gap below zero out of the bar', () => {
   )
   expect(over.notExplainedUsd).toBe(-0.2)
   expect(over.pieces).toEqual([{ piece: 'output', label: 'Replies', costUsd: 1.2 }])
+})
+
+it("splits a task into its sessions, most costly first, and the sessions add up to the task", () => {
+  const taskRows = breakdownRows(
+    fixtures('agents:cost-lines', [
+      { turnId: 'a', sessionId: 'cheap', thread: 'main', piece: 'output', costUsd: 0.5 },
+      { turnId: 'b', sessionId: 'dear', thread: 'main', piece: 'tool', tool: 'Bash', calls: 2, costUsd: 1.5 },
+      { turnId: 'c', sessionId: 'dear', thread: 'main', piece: 'tool', tool: 'Bash', calls: 1, costUsd: 0.25 },
+    ]),
+    fixtures('agents:turns', [
+      { turnId: 'a', sessionId: 'cheap', ordinal: 0, costUsd: 0.5, costSource: 'reported', billing: 'api' },
+      { turnId: 'b', sessionId: 'dear', ordinal: 0, costUsd: 1.5, costSource: 'reported', billing: 'api' },
+      { turnId: 'c', sessionId: 'dear', ordinal: 1, costUsd: 0.25, costSource: 'reported', billing: 'api' },
+    ]),
+  )
+  const sessions = sessionSummaries(taskRows)
+  expect(sessions.map(({ sessionId, summary }) => [sessionId, summary.totalUsd, summary.turns.length])).toEqual([
+    ['dear', 1.75, 2],
+    ['cheap', 0.5, 1],
+  ])
+  expect(sessions[0]!.summary.tools).toEqual([{ tool: 'Bash', calls: 3, callUsd: null, contextUsd: null, costUsd: 1.75 }])
+  expect(sumUsd(sessions.map(({ summary }) => summary.totalUsd))).toBe(summarize(taskRows).totalUsd)
 })

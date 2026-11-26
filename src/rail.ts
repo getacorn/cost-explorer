@@ -1,4 +1,4 @@
-import { basisLabel, shortUsd, usd } from './money'
+import { shortUsd, usd } from './money'
 import type { TaskSpendRow } from './spend'
 
 // The Costs rail list: this workspace's tasks this month, most costly first.
@@ -9,26 +9,24 @@ export type RailItem = {
   id: string
   title: string
   short: string
-  fields: string[]
+  badge: string
   icon: string
   taskId: string
 }
 
+// A narrow rail cuts the title and any fields, but never the badge, so the cost goes there in full.
+// The project and the session count are in the breakdown instead.
 export function costRows(rows: TaskSpendRow[]): RailItem[] {
   return [...rows]
     .sort((a, b) => b.data.costUsd - a.data.costUsd || b.data.lastActive - a.data.lastActive)
     .slice(0, MAX_ROWS)
-    .map((row) => {
-      const { costUsd, basis, sessions, projectName } = row.data
-      const sessionCount = `${sessions} ${sessions === 1 ? 'session' : 'sessions'}`
-      return {
-        id: row.id,
-        title: row.data.title,
-        short: shortUsd(costUsd),
-        fields: [`${usd(costUsd)} ${basisLabel(basis).toLowerCase()}`, projectName ?? '', sessionCount],
-        icon: 'circle-dollar-sign',
-        // The source's `openTask` goes to this task.
-        taskId: row.data.taskId,
-      }
-    })
+    .map((row) => ({
+      // The task's id. The breakdown overlay reads it back as the picked row.
+      id: row.id,
+      title: row.data.title,
+      short: shortUsd(row.data.costUsd),
+      badge: usd(row.data.costUsd),
+      icon: 'circle-dollar-sign',
+      taskId: row.data.taskId,
+    }))
 }

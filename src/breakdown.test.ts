@@ -21,9 +21,35 @@ const lines = fixtures('agents:cost-lines', [
   { turnId: 'lost', sessionId: 's1', completedAt: 400, piece: 'other', costUsd: 0.05 },
 ])
 
+const taskTurns = fixtures('agents:turns', [
+  { turnId: 'a1', sessionId: 'sa', taskId: 'archived', taskTitle: 'Old task', ordinal: 0, costUsd: 1, costSource: 'reported', billing: 'api' },
+  { turnId: 'b1', sessionId: 'sb', taskId: 'archived', taskTitle: 'Old task', ordinal: 0, costUsd: 2, costSource: 'reported', billing: 'api' },
+  { turnId: 'x1', sessionId: 'sx', taskId: 'other', ordinal: 0, costUsd: 5, costSource: 'reported', billing: 'api' },
+])
+const taskLines = fixtures('agents:cost-lines', [
+  { turnId: 'a1', sessionId: 'sa', taskId: 'archived', piece: 'output', costUsd: 1 },
+  { turnId: 'b1', sessionId: 'sb', taskId: 'archived', piece: 'tool', tool: 'Read', calls: 3, costUsd: 2 },
+  { turnId: 'x1', sessionId: 'sx', taskId: 'other', piece: 'output', costUsd: 5 },
+])
+
 describe('session breakdown', () => {
+  it("reads a task's sessions by task ID, with each row's session and the task's title", async () => {
+    // Agents keeps turn facts and cost lines after a task is archived, so reading by ID is enough.
+    const result = await testDerivedSource(sessionBreakdown, { lines: taskLines, turns: taskTurns }, { parameters: { session: '', task: 'archived' } })
+    expect(result.dropped).toEqual([])
+    expect(result.rows.map((row) => [row.data.sessionId, row.data.taskTitle, row.data.piece, row.data.costUsd])).toEqual([
+      ['sa', 'Old task', 'output', 1],
+      ['sb', 'Old task', 'tool', 2],
+    ])
+  })
+
+  it('reads the session when both are given', async () => {
+    const result = await testDerivedSource(sessionBreakdown, { lines: taskLines, turns: taskTurns }, { parameters: { session: 'sb', task: 'archived' } })
+    expect(result.rows.map((row) => row.data.sessionId)).toEqual(['sb'])
+  })
+
   it("reads one session, and adds a row for each turn's gap and each turn with no lines", async () => {
-    const result = await testDerivedSource(sessionBreakdown, { lines, turns }, { parameters: { session: 's1' } })
+    const result = await testDerivedSource(sessionBreakdown, { lines, turns }, { parameters: { session: 's1', task: '' } })
     expect(result.dropped).toEqual([])
     expect(result.rows.map((row) => [row.id, row.data.turnNumber, row.data.piece, row.data.costUsd])).toEqual([
       ['cost-lines-1', 1, 'startup', 0.3],
@@ -56,8 +82,8 @@ describe('session breakdown', () => {
     expect(matched.map((row) => row.data.piece)).toEqual(['output', 'output'])
   })
 
-  it('reads nothing without a session', async () => {
-    const result = await testDerivedSource(sessionBreakdown, { lines, turns }, { parameters: { session: '' } })
+  it('reads nothing without a session or a task', async () => {
+    const result = await testDerivedSource(sessionBreakdown, { lines, turns }, { parameters: { session: '', task: '' } })
     expect(result.rows).toEqual([])
   })
 })

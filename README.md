@@ -3,7 +3,7 @@
 An Acorn plugin that shows where agent spend went. It adds a **Costs** list to the workspace's left
 rail: this calendar month's tasks, most costly first, with panels beside the list. It replaces the
 session cost badge in the Agent pane with one you can press, which opens that session's cost broken
-down by thread, piece, and tool.
+down by thread, piece, and tool. A task's row in Costs opens the same breakdown for the whole task.
 
 It holds opinions only. Every number comes from the agents plugin's sources: **Agent turns**, **Agent
 cost lines**, **Agent daily cost**, and **Agent session totals**. It stores nothing and spends no model
@@ -15,10 +15,10 @@ tokens.
 | --- | --- |
 | Data source **Agent spend by task** | One row per task this month: cost, billed and included in plan, sessions, turns, and where the cost came from |
 | Data source **Agent spend by turn** | One row per turn this month, labeled by login, plan, billing, and who started it. Four starter panels |
-| Data source **Agent session cost breakdown** | One session's cost lines beside its turns' figures, plus the rows that explain the gap |
-| Rail source **Costs** | This workspace's tasks this month, ranked by spend, with up to six panels beside the list |
+| Data source **Agent session cost breakdown** | One session's or one task's cost lines beside its turns' figures, plus the rows that explain the gap |
+| Rail source **Costs** | This workspace's tasks this month, ranked by spend, each with its cost. Up to six panels beside the list |
 | A badge on `agents:session-header` | The session's cost. Press it for the breakdown |
-| Overlay **Session cost** | The breakdown: the total, the threads, the pieces, the tools, and the turns |
+| Overlay **Cost breakdown** | A session's total, threads, pieces, tools, and turns. Or a task's total, then each of its sessions |
 
 The rail list and the badge also draw in the terminal client. The panels and the breakdown don't,
 and pressing the badge there does nothing.
@@ -71,6 +71,10 @@ The Costs rail takes panels on **Agent spend by task**, **Agent spend by turn**,
 | Spend by piece this month | Agent daily cost, a starter Agents ships |
 | Most costly tools this month | Agent daily cost, a starter Agents ships |
 
+`src/defaultPanels.ts` names the six the rail should start with: the four per-turn starters and the
+two Agents ships. The rail list already ranks tasks, so the task starter isn't one of them. Acorn has no
+manifest key for default panels yet, so the region starts empty until it does.
+
 Each starter reads the source it's offered on. The panel launcher moves only that source onto the
 workspace you picked, so a starter that read another plugin's source would read the whole Node. That's
 why the per-turn starters have a source of their own.
@@ -97,10 +101,24 @@ Two rows make the breakdown add up to the turns:
 - **Not broken down** is a turn with no cost lines, such as a Claude turn whose transcript Claude Code
   deleted after 30 days, or a harness Agents can't split.
 
+Press a task's row in Costs and the overlay reads the breakdown for the task. It draws the task's total
+and its notes, then each session, most costly first, with its pieces, threads, and tools. The first
+session is open and the rest are folded. An archived or cancelled task reads the same, because Agents
+keeps turn facts and cost lines after the task is gone. The row keeps you in Costs. It doesn't go to
+the task.
+
 The badge counts a turn while it runs. The overlay counts it once it finishes, so the two can differ
 by the running turn.
 
 ## What it leaves out
+
+- A row press that works in Acorn as it is. A rail `openOverlay` opens the overlay without the row
+  (`packages/client-core/src/host/chrome/actions.ts`), so the overlay can't tell which task you pressed
+  and says so. The overlay reads the row from the frame's `item`, so it works once Acorn hands an
+  overlay the row it was opened from.
+- The call and context split for a task's tools. A row has no model prices to hand over, as the
+  session header does, so the task view shows each tool's calls and total only.
+- Session titles in the task view. Agent turns carry none, so a session shows the start of its ID.
 
 - The call and context split for a model the session header gave no price for, such as a subagent on
   another model. That tool's total still shows.
@@ -150,6 +168,7 @@ src/read.ts                  reading a month of an input, and reading a source b
 src/index.ts                 the Node entry: serves the sources and routes, and subscribes
 src/client/index.ts          the client entry: the badge's tree in a worker, the overlay in a frame
 src/client/SessionCostBadge.tsx  the badge, with sessionCost.ts and sessionCostLabel.ts from agent-cost
-src/client/overlay.ts        the breakdown overlay, plain DOM
+src/client/overlay.ts        the breakdown overlay, plain DOM, for a session or a task
+src/defaultPanels.ts         the six panels the Costs rail should start with
 scripts/manifest.mjs         rewrites the manifest's source entries on each build
 ```

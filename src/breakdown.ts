@@ -2,8 +2,9 @@ import { defineDerivedSource, field, type FieldValues, type InputRecord } from '
 import { basisOf, BASIS_CHOICES, sumUsd, type Basis } from './money'
 import { PLUGIN_ID } from './read'
 
-// One session's cost lines, each beside its turn's figure, plus a row for what the lines don't cover.
-// The rows' costs add up to the session's turns: a turn's lines, then **Not explained** for its
+// One session's or one task's cost lines, each beside its turn's figure, plus a row for what the lines
+// don't cover.
+// The rows' costs add up to the turns read: a turn's lines, then **Not explained** for its
 // reported cost minus its priced lines, or **Not broken down** for a turn with no lines at all.
 
 export const SESSION_BREAKDOWN = 'session-breakdown'
@@ -31,6 +32,8 @@ const nullableNumber = (value: unknown): number | null => (typeof value === 'num
 
 const breakdownFields = {
   title: field.text({ label: 'Line', role: 'title' }),
+  sessionId: field.text({ label: 'Session' }),
+  taskTitle: field.text({ label: 'Task', nullable: true }),
   turnId: field.text({ label: 'Turn' }),
   turnNumber: field.number({ label: 'Turn number', nullable: true }),
   completedAt: field.datetime({ label: 'Turn finished', role: 'updated' }),
@@ -68,13 +71,16 @@ export const sessionBreakdown = defineDerivedSource({
   },
   parameters: {
     session: field.text({ label: 'Session ID' }),
+    // Read when there's no session. Cost data outlives the task, so an archived task reads the same.
+    task: field.text({ label: 'Task ID' }),
   },
   fields: breakdownFields,
   consistency:
-    "One session's cost lines, read from Agent cost lines and Agent turns each time. Lines are priced with your price table, so a turn the provider reported can differ from its lines. That difference is the Not explained row.",
+    "One session's or one task's cost lines, read from Agent cost lines and Agent turns each time. Lines are priced with your price table, so a turn the provider reported can differ from its lines. That difference is the Not explained row.",
   async query({ inputs, parameters }) {
-    if (!parameters.session) return []
-    const where = { sessionId: parameters.session }
+    const [key, value] = parameters.session ? ['sessionId', parameters.session] : ['taskId', parameters.task]
+    if (!value) return []
+    const where = { [key]: value }
     const [lines, turns] = await Promise.all([inputs.lines.all({ where }), inputs.turns.all({ where })])
     return breakdownRows(lines.records, turns.records)
   },
@@ -82,7 +88,7 @@ export const sessionBreakdown = defineDerivedSource({
 
 export type BreakdownRow = { id: string; data: FieldValues<typeof breakdownFields> }
 type Data = BreakdownRow['data']
-type TurnPart = Pick<Data, 'turnId' | 'turnNumber' | 'completedAt' | 'turnCostUsd' | 'basis'>
+type TurnPart = Pick<Data, 'sessionId' | 'taskTitle' | 'turnId' | 'turnNumber' | 'completedAt' | 'turnCostUsd' | 'basis'>
 
 const EMPTY = {
   thread: 'main',
@@ -138,6 +144,8 @@ export function breakdownRows(lines: InputRecord[], turns: InputRecord[]): Break
     const turnId = String(data.turnId)
     const turnCostUsd = nullableNumber(data.costUsd)
     const turn: TurnPart = {
+      sessionId: String(data.sessionId),
+      taskTitle: text(data.taskTitle),
       turnId,
       // Agents numbers turns from zero. People count them from one.
       turnNumber: number(data.ordinal) + 1,
@@ -166,6 +174,8 @@ export function breakdownRows(lines: InputRecord[], turns: InputRecord[]): Break
   // Lines whose turn the read didn't return still count, with no turn figure to explain.
   for (const [turnId, own] of linesByTurn) {
     const turn: TurnPart = {
+      sessionId: String(own[0]!.data.sessionId),
+      taskTitle: null,
       turnId,
       turnNumber: null,
       completedAt: number(own[0]!.data.completedAt),
