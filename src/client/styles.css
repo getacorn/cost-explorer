@@ -1,5 +1,7 @@
 /* The breakdown overlay. Every colour and measurement is a host token, so a theme or style change
    repaints it without a line here changing. */
+/* The host draws the title bar outside this frame. #root, the SDK's mount, scrolls the content under it. */
+html, body { height: 100%; overflow: hidden; }
 body {
   margin: 0;
   background: var(--bg);
@@ -8,7 +10,8 @@ body {
   font-size: var(--fs-sm);
 }
 
-.ce-root { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4); }
+.ce-root { display: flex; flex-direction: column; gap: var(--space-4); }
+#root { box-sizing: border-box; height: 100%; overflow: auto; padding: var(--space-6) var(--space-8); }
 .ce-muted { color: var(--text-muted); font-size: var(--fs-xs); }
 .ce-note { margin: 0; color: var(--text-muted); }
 .ce-note strong { color: var(--text); }
@@ -36,14 +39,18 @@ h2, h3 { margin: 0 0 var(--space-2); font-size: var(--fs-xs); font-weight: var(-
 [data-piece='not-explained'] { background: repeating-linear-gradient(45deg, var(--text-muted) 0 2px, transparent 2px 5px); }
 [data-piece='not-broken-down'] { background: var(--bg-selected); }
 
+/* A table wider than the overlay scrolls sideways in its own box, and the page doesn't. */
+.ce-table { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
+th[title] { cursor: help; text-decoration: underline dotted; }
+.ce-note strong[title], .ce-total [title] { cursor: help; }
 th { text-align: left; font-weight: var(--fw-semibold); color: var(--text-muted); font-size: var(--fs-xs); border-bottom: 1px solid var(--border); padding: var(--space-1) var(--space-2); }
 td { border-bottom: 1px solid var(--border); padding: var(--space-1) var(--space-2); }
-.ce-num { text-align: right; font-family: var(--font-mono); font-variant-numeric: var(--tabular); }
+.ce-num { white-space: nowrap; text-align: right; font-family: var(--font-mono); font-variant-numeric: var(--tabular); }
 th:not(:first-child) { text-align: right; }
 
 .ce-title { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-semibold); }
 .ce-session { border-top: 1px solid var(--border); padding-top: var(--space-2); }
 .ce-session > summary { display: flex; gap: var(--space-3); align-items: baseline; cursor: pointer; }
 .ce-session > summary .ce-num { margin-left: auto; }
-.ce-session > .ce-root { padding: var(--space-3) 0 0; }
+.ce-session > .ce-root { padding-top: var(--space-3); }

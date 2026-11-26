@@ -15,8 +15,20 @@ function h(tag: string, attrs: Record<string, string> = {}, ...children: Child[]
   for (const child of children) if (child) element.append(child)
   return element
 }
-const table = (head: string[], rows: HTMLElement[]) =>
-  h('table', {}, h('thead', {}, h('tr', {}, ...head.map((cell) => h('th', {}, cell)))), h('tbody', {}, ...rows))
+/** A header cell is its label, or its label and a tooltip that defines it. The box scrolls a wide table
+ *  sideways rather than clipping it. */
+type Head = string | [label: string, title: string]
+const table = (head: Head[], rows: HTMLElement[]) =>
+  h(
+    'div',
+    { class: 'ce-table' },
+    h(
+      'table',
+      {},
+      h('thead', {}, h('tr', {}, ...head.map((cell) => (typeof cell === 'string' ? h('th', {}, cell) : h('th', { title: cell[1] }, cell[0]))))),
+      h('tbody', {}, ...rows),
+    ),
+  )
 const money = (amount: number | null) => h('td', { class: 'ce-num' }, amount === null ? '—' : usd(amount))
 
 export const PRICE_NOTE =
@@ -35,6 +47,15 @@ function threadRows(nodes: ThreadNode[], depth = 0): HTMLElement[] {
   ])
 }
 
+const COUNTING =
+  'Prices come from your own price table, in Limits and cost. The header badge counts a turn while it runs, and this view counts it once it finishes.'
+const NOT_BROKEN_DOWN =
+  "Turns with no cost lines, such as a Claude turn whose transcript Claude Code deleted, or a harness Agents can't split."
+
+/** A labeled figure. What the label means is its tooltip, so the view stays numbers. */
+const figure = (label: string, amount: number, title: string) =>
+  h('p', { class: 'ce-note' }, h('strong', { title }, label), ` ${usd(amount)}`)
+
 function header(summary: Summary, count: string, title: string | null): HTMLElement[] {
   const gap = summary.notExplainedUsd
   return [
@@ -44,16 +65,14 @@ function header(summary: Summary, count: string, title: string | null): HTMLElem
       { class: 'ce-total' },
       h('span', { class: 'ce-amount' }, usd(summary.totalUsd)),
       summary.basis && h('span', { class: 'ce-basis', 'data-basis': summary.basis }, basisLabel(summary.basis)),
-      h('span', { class: 'ce-muted' }, count),
+      h('span', { class: 'ce-muted', title: COUNTING }, count),
+      summary.unpricedTurns > 0 &&
+        h('span', { class: 'ce-muted', title: 'Turns on a model with no price in your price table.' }, `${summary.unpricedTurns} unpriced`),
     ),
     ...[
-      summary.unpricedTurns > 0 &&
-        h('p', { class: 'ce-note' }, `${summary.unpricedTurns} ${summary.unpricedTurns === 1 ? 'turn has' : 'turns have'} no figure, because the model has no price in your price table.`),
-      gap > 0 && h('p', { class: 'ce-note' }, h('strong', {}, `Not explained: ${usd(gap)}. `), "The provider's reported cost minus the priced lines. ", PRICE_NOTE),
-      gap < 0 &&
-        h('p', { class: 'ce-note' }, h('strong', {}, `Not explained: ${usd(gap)}. `), `The priced lines come to ${usd(-gap)} more than the reported cost. `, PRICE_NOTE),
-      summary.notBrokenDownUsd > 0 &&
-        h('p', { class: 'ce-note' }, h('strong', {}, `Not broken down: ${usd(summary.notBrokenDownUsd)}. `), "Turns with no cost lines, such as a Claude turn whose transcript Claude Code deleted, or a harness Agents can't split."),
+      gap > 0 && figure('Not explained', gap, `The provider's reported cost minus the priced lines. ${PRICE_NOTE}`),
+      gap < 0 && figure('Not explained', gap, `The priced lines come to ${usd(-gap)} more than the reported cost. ${PRICE_NOTE}`),
+      summary.notBrokenDownUsd > 0 && figure('Not broken down', summary.notBrokenDownUsd, NOT_BROKEN_DOWN),
     ].filter((note): note is HTMLElement => Boolean(note)),
   ]
 }
@@ -89,9 +108,14 @@ function sections(summary: Summary, heading = 'h2'): Child[] {
         'section',
         { 'data-section': 'tools' },
         h(heading, {}, 'Tools'),
-        h('p', { class: 'ce-muted' }, 'Call cost is the model writing the calls. Context cost is the results, re-sent on every later request.'),
         table(
-          ['Tool', 'Calls', 'Call cost', 'Context cost', 'Total'],
+          [
+            'Tool',
+            'Calls',
+            ['Call cost', "The model writing the calls: the line's output tokens."],
+            ['Context cost', 'The results, re-sent on every later request: the rest of the line.'],
+            'Total',
+          ],
           summary.tools.map((tool) =>
             h('tr', {}, h('td', {}, tool.tool), h('td', { class: 'ce-num' }, String(tool.calls)), money(tool.callUsd), money(tool.contextUsd), money(tool.costUsd)),
           ),
@@ -99,13 +123,6 @@ function sections(summary: Summary, heading = 'h2'): Child[] {
       ),
   ]
 }
-
-const footer = () =>
-  h(
-    'footer',
-    { class: 'ce-muted' },
-    'Prices come from your own price table, in Limits and cost. The header badge counts a turn while it runs, and this view counts it once it finishes.',
-  )
 
 export function renderSummary(summary: Summary): HTMLElement {
   return h(
@@ -132,7 +149,6 @@ export function renderSummary(summary: Summary): HTMLElement {
         ),
       ),
     ),
-    footer(),
   )
 }
 
@@ -160,7 +176,6 @@ export function renderTask(rows: BreakdownRow[], prices: Record<string, TokenPri
         h('div', { class: 'ce-root' }, ...sections(summary, 'h3')),
       ),
     ),
-    footer(),
   )
 }
 
@@ -171,7 +186,7 @@ type OverlayInput = { sessionId?: string; taskId?: string; prices?: Record<strin
 /** Reads the session or task the opener named and draws it, or says what went wrong. */
 export async function mountOverlay(bridge: AcornBridge, root: HTMLElement): Promise<void> {
   const input = (bridge.context.input ?? {}) as OverlayInput
-  // A Costs row's id is its task. The frame gets it as `item` when Acorn passes the picked row to an overlay.
+  // A Costs row's id is its task, and Acorn hands the pressed row to the overlay as `item`.
   const taskId = input.taskId ?? bridge.context.item
   const say = (text: string) => root.replaceChildren(h('p', { class: 'ce-root ce-note' }, text))
   const query = input.sessionId ? `session=${encodeURIComponent(input.sessionId)}` : taskId ? `task=${encodeURIComponent(taskId)}` : null

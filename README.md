@@ -97,7 +97,7 @@ Two rows make the breakdown add up to the turns:
 - **Not explained** is a turn's reported cost minus its priced lines. It's often a price difference,
   not lost spend. Claude's reported cost differs from Acorn's price table. Opus 5.5 reports about 1.15
   times the table's price, and Fable and Sonnet about half. Below zero, the lines cost more than the
-  provider reported, and the overlay says so under the bar.
+  provider reported. The overlay shows the figure, and the label's tooltip says what it means.
 - **Not broken down** is a turn with no cost lines, such as a Claude turn whose transcript Claude Code
   deleted after 30 days, or a harness Agents can't split.
 
@@ -112,13 +112,10 @@ by the running turn.
 
 ## What it leaves out
 
-- A row press that works in Acorn as it is. A rail `openOverlay` opens the overlay without the row
-  (`packages/client-core/src/host/chrome/actions.ts`), so the overlay can't tell which task you pressed
-  and says so. The overlay reads the row from the frame's `item`, so it works once Acorn hands an
-  overlay the row it was opened from.
 - The call and context split for a task's tools. A row has no model prices to hand over, as the
   session header does, so the task view shows each tool's calls and total only.
-- Session titles in the task view. Agent turns carry none, so a session shows the start of its ID.
+- Session titles in the task view. Agent turns carry none, and the breakdown doesn't read Agent session
+  totals, so a session shows the start of its ID.
 
 - The call and context split for a model the session header gave no price for, such as a subagent on
   another model. That tool's total still shows.
