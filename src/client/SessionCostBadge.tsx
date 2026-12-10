@@ -1,7 +1,7 @@
 import type { AcornBridge, TreeMount } from 'acorn-plugin-sdk'
 import { Chip } from 'acorn-plugin-sdk/remote'
 import { Show } from 'solid-js'
-import { estimateSessionCost, sessionCacheUsage } from './sessionCost'
+import { estimateSessionCost, sessionCacheUsage, type SessionCostEstimate } from './sessionCost'
 import { sessionCacheLabel, sessionCostLabel } from './sessionCostLabel'
 import type { SessionHeaderProps, SessionHeaderTokenPrice } from './sessionHeaderContract'
 
@@ -18,11 +18,18 @@ export function modelPrices(props: SessionHeaderProps): Record<string, SessionHe
 
 type Props = SessionHeaderProps & { bridge: AcornBridge; host: TreeMount['host'] }
 
+const label = (cost: SessionCostEstimate) => sessionCostLabel(cost.amountUsd, cost.source === 'estimated')
+
 // The Agent session cost badge, with the same figure, as a `Chip` because it's pressed. Pressing it
 // opens the breakdown. A host with no overlays, which is what the terminal is, refuses with
 // `unsupported_host`, and the badge stays as it is.
 export function SessionCostBadge(props: Props) {
-  const cost = () => estimateSessionCost(props)
+  const own = () => estimateSessionCost(props)
+  // Null when nothing was spawned. Spawned turns carry their own counts, whatever the provider.
+  const spawned = () =>
+    props.subagentTurns?.length
+      ? estimateSessionCost({ ...props, tokenAccounting: 'per-turn', costAccounting: 'per-turn', turns: props.subagentTurns })
+      : null
   const open = () => {
     const input: BreakdownInput = { sessionId: props.sessionId, prices: modelPrices(props) }
     props.host.openOverlay('breakdown', input).catch((error: unknown) => {
@@ -31,20 +38,31 @@ export function SessionCostBadge(props: Props) {
     })
   }
   return (
-    <Show when={cost()}>
+    <Show when={own()}>
       {(value) => {
         // Accessors, because this callback runs once while each new turn changes the numbers.
-        const estimated = () => value().source === 'estimated'
+        const total = (): SessionCostEstimate => {
+          const sub = spawned()
+          if (!sub) return value()
+          return {
+            amountUsd: value().amountUsd + sub.amountUsd,
+            source: value().source === 'estimated' || sub.source === 'estimated' ? 'estimated' : 'provider',
+          }
+        }
         const tip = () => {
-          const source = estimated()
-            ? 'Estimated from the tokens used and the prices in Limits and cost. Your bill may differ.'
-            : 'Session cost reported by the provider.'
+          const source =
+            total().source === 'estimated'
+              ? 'Estimated from the tokens used and the prices in Limits and cost. Your bill may differ.'
+              : 'Session cost reported by the provider.'
           const cache = sessionCacheUsage(props)
-          return `${cache ? `${source} ${sessionCacheLabel(cache)}` : source} Press for where it went.`
+          const explanation = `${cache ? `${source} ${sessionCacheLabel(cache)}` : source} Press for where it went.`
+          if (!props.subagentTurns?.length) return explanation
+          const sub = spawned()
+          return `This session: ${label(value())}\nSubagent sessions: ${sub ? label(sub) : 'unknown'}\n\n${explanation}`
         }
         return (
           <Chip size="xs" title={tip()} onPress={open}>
-            {sessionCostLabel(value().amountUsd, estimated())}
+            {label(total())}
           </Chip>
         )
       }}

@@ -18,12 +18,12 @@ const props: SessionHeaderProps = {
 }
 
 // Mounts the badge on a detached root and returns the node it drew.
-async function mount(openOverlay: TreeMount['host']['openOverlay']): Promise<RemoteNode> {
+async function mount(openOverlay: TreeMount['host']['openOverlay'], drawn: SessionHeaderProps = props): Promise<RemoteNode> {
   const node = createNode('root')
   solidTree(SessionCostBadge as never)({} as AcornBridge, {
     entry: 'sessionCost',
     root: { node, dispatch: () => {}, dispose: () => {} },
-    props: () => props,
+    props: () => drawn,
     onProps: () => {},
     onUnmount: () => {},
     host: { invoke: () => Promise.reject(new Error('unused')), openOverlay },
@@ -41,6 +41,33 @@ describe('the session cost badge', () => {
     expect(chip.type).toBe('Chip')
     expect(chip.props).toMatchObject({ size: 'xs', title: 'Session cost reported by the provider. Press for where it went.' })
     expect(text(chip)).toBe('$1.25')
+  })
+
+  it('adds spawned sessions to the figure and splits it in the tip', async () => {
+    const reported = (turnId: string, amount: number) => ({
+      turnId,
+      model: 'claude-opus-5-5',
+      usage: { cost: { amount, currency: 'USD' } },
+      price,
+    })
+    const chip = await mount(vi.fn(), { ...props, subagentTurns: [reported('c1', 2), reported('c2', 0.25)] })
+    expect(text(chip)).toBe('$3.50')
+    expect(chip.props.title).toBe(
+      'This session: $1.25\nSubagent sessions: $2.25\n\nSession cost reported by the provider. Press for where it went.',
+    )
+  })
+
+  it("prices a spawned turn's cached input at the cache rates", async () => {
+    // 15K uncached at $2, 1K out at $12, 80K cache reads at $0.20, 5K cache writes at $2.50: $0.0705.
+    // Every input token at the full rate would be $0.212.
+    const codexPrice = { input: 2, output: 12, cacheWrite: 2.5, cacheRead: 0.2 }
+    const usage = { inputTokens: 100_000, outputTokens: 1_000, cachedInputTokens: 80_000, cacheWriteInputTokens: 5_000 }
+    const chip = await mount(vi.fn(), {
+      ...props,
+      subagentTurns: [{ turnId: 'c1', model: 'gpt-5.6-terra', usage, price: codexPrice }],
+    })
+    expect(chip.props.title).toContain('Subagent sessions: ≈$0.07\n')
+    expect(text(chip)).toBe('≈$1.32')
   })
 
   it("opens the breakdown with the session and each model's price", async () => {

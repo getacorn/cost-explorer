@@ -1,9 +1,9 @@
 # Cost explorer
 
 An Acorn plugin that shows where agent spend went. It adds a **Costs** list to the workspace's left
-rail: this calendar month's tasks, most costly first, with panels beside the list. It replaces the
-session cost badge in the Agent pane with one you can press, which opens that session's cost broken
-down by thread, piece, and tool. A task's row in Costs opens the same breakdown for the whole task.
+rail: this calendar month's tasks, most costly first, with panels beside the list. It puts a cost badge
+beside the session title in the Agent pane, which you can press to see that session's cost broken down
+by thread, piece, and tool. A task's row in Costs opens the same breakdown for the whole task.
 
 It holds opinions only. Every number comes from the agents plugin's sources: **Agent turns**, **Agent
 cost lines**, **Agent daily cost**, and **Agent session totals**. It stores nothing and spends no model
@@ -17,14 +17,15 @@ tokens.
 | Data source **Agent spend by turn** | One row per turn this month, labeled by harness, login, plan, billing, and who started it. Four starter panels |
 | Data source **Agent session cost breakdown** | One session's or one task's cost lines beside its turns' figures, plus the rows that explain the gap |
 | Rail source **Costs** | This workspace's tasks this month, ranked by spend, each with its cost and where it ran, such as "Claude · work". Up to six panels beside the list |
-| A badge on `agents:session-header` | The session's cost. Press it for the breakdown |
+| A badge on `agents:session-header` | The session's cost, plus the sessions it spawned. Its tip splits the two. Press it for the breakdown |
 | Overlay **Cost breakdown** | A session's total, threads, pieces, tools, and turns. Or a task's total, then each of its sessions |
 
 The rail list and the badge also draw in the terminal client. The panels and the breakdown don't,
 and pressing the badge there does nothing.
 
-Turn off **Agent session cost** in **Settings › Plugins** when you install this. Both draw a cost badge
-in the same place, and this one counts the same way.
+The badge's figure includes every session spawned under this one, at any depth, once each of their
+turns finishes. Hovering it shows **This session** and **Subagent sessions** on separate lines. The
+breakdown covers the session's own turns only.
 
 ## The money rules
 
