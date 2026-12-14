@@ -143,17 +143,14 @@ can't be a list to pick from.
 
 ## Build and install
 
-The SDK and the plugin types aren't on npm. This plugin needs SDK 1.3.0. It knows Agent turns'
-`account`, `plan`, and `billing`, and its test `fixtures` know Agent cost lines and Agent daily cost.
-Pack both from an Acorn checkout of the branch `agent-cost-lines-and-login-on-turn-facts` into this
-folder's `packs/`, where `PACKS` is that folder's absolute path:
+`acorn-plugin-sdk` and `acorn-plugin-types` aren't on npm, so `packs/` holds packed copies of
+both, at SDK 1.3.0. To move to a newer SDK, pack both from an Acorn checkout with
+`pnpm --filter acorn-plugin-sdk pack` and `pnpm --filter acorn-plugin-types pack`, replace the files in
+`packs/`, and update the file names in `package.json`. Then run `npm install`. This plugin needs SDK 1.3.0 or later,
+which knows Agent turns' `account`, `plan`, and `billing`, and whose test `fixtures` know Agent cost
+lines and Agent daily cost.
 
-```sh
-pnpm --filter acorn-plugin-sdk pack --pack-destination PACKS
-pnpm --filter acorn-plugin-types pack --pack-destination PACKS
-```
-
-Then, in this folder:
+To build it, in this folder:
 
 ```sh
 npm install
@@ -166,8 +163,8 @@ The build writes `dist/node.js` and `dist/client.js`, and rewrites the manifest'
 from the sources in `src/`.
 
 Install the folder from **Settings › Plugins › Install… › Local folder**. Approve the client bundle and
-**Reads your data**, which reads Agent turns and Agent cost lines from Agents. Turn off **Agent session
-cost**. Then open **Costs** in the left rail.
+**Reads your data**, which reads Agent turns and Agent cost lines from Agents. Then open **Costs** in
+the left rail.
 
 The plugin needs the agents plugin with its **Agent cost lines** and **Agent daily cost** sources, and
 the `account`, `plan`, and `billing` fields on **Agent turns**.
@@ -182,7 +179,7 @@ src/rail.ts                  the Costs rail's rows
 src/read.ts                  reading a month of an input, and reading a source back through the host
 src/index.ts                 the Node entry: serves the sources and routes, and subscribes
 src/client/index.ts          the client entry: the badge's tree in a worker, the overlay in a frame
-src/client/SessionCostBadge.tsx  the badge, with sessionCost.ts and sessionCostLabel.ts from agent-cost
+src/client/SessionCostBadge.tsx  the badge, with sessionCost.ts and sessionCostLabel.ts
 src/client/overlay.ts        the breakdown overlay, plain DOM, for a session or a task
 src/defaultPanels.ts         the six panels the Costs rail starts with
 scripts/manifest.mjs         rewrites the manifest's source entries on each build
